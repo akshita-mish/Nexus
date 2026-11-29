@@ -18,5 +18,5 @@ class WorkspaceResponse(BaseModel):
     description: str
     owner_id: str
     my_role: str
-    create_at: datetime
+    created_at: datetime
     updated_at: datetime

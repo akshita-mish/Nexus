@@ -10,7 +10,7 @@ def to_response(workspace: dict, role: str) -> WorkspaceResponse:
     return WorkspaceResponse(
         id=str(workspace["_id"]),
         name=workspace["name"],
-        description=workspace.get["description"],
+        description=workspace.get("description"),
         owner_id=str(workspace["owner_id"]),
         my_role=role,
         created_at=workspace["created_at"],
@@ -21,23 +21,22 @@ def to_response(workspace: dict, role: str) -> WorkspaceResponse:
 async def create_workspace(data, user_id: str) -> WorkspaceResponse:
     now = datetime.now(timezone.utc)
 
-    # create the workspace
+    # 1. Create the workspace
     workspace = {
         "name": data.name,
         "description": data.description,
         "owner_id": ObjectId(user_id),
-        "created_id": now,
+        "created_at": now,
         "updated_at": now,
     }
-
-    result = await db.workspace.insert_one(workspace)
+    result = await db.workspaces.insert_one(workspace)
     workspace["_id"] = result.inserted_id
 
     # 2. Add the creator as the owner member
-    await db.workspace_member.insert_one(
+    await db.workspace_members.insert_one(
         {
             "workspace_id": result.inserted_id,
-            "user_id": user_id,
+            "user_id": ObjectId(user_id),
             "role": OWNER,
             "joined_at": now,
         }
@@ -47,17 +46,16 @@ async def create_workspace(data, user_id: str) -> WorkspaceResponse:
 
 
 async def list_my_workspace(user_id: str) -> list[WorkspaceResponse]:
-    # find the membership of the user
-    membership = await db.workspace_member.find({"user_id": ObjectId(user_id)}).to_list(
-        length=None
-    )
+    memberships = await db.workspace_members.find(
+        {"user_id": ObjectId(user_id)}
+    ).to_list(length=None)
 
-    if not membership:
+    if not memberships:
         return []
-    # now store the workspace id and respective role in that
-    role_by_workspace = {m["workspace_id"]: m["role"] for m in membership}
 
-    workspaces = await db.workspace.find(
+    role_by_workspace = {m["workspace_id"]: m["role"] for m in memberships}
+
+    workspaces = await db.workspaces.find(
         {"_id": {"$in": list(role_by_workspace.keys())}}
     ).to_list(length=None)
 
@@ -65,7 +63,7 @@ async def list_my_workspace(user_id: str) -> list[WorkspaceResponse]:
 
 
 async def get_workspace(workspace_id: str, role: str) -> WorkspaceResponse | None:
-    workspace = await db.workspace.find_one({"_id": ObjectId(workspace_id)})
+    workspace = await db.workspaces.find_one({"_id": ObjectId(workspace_id)})
     if not workspace:
         return None
     return to_response(workspace, role)
@@ -74,8 +72,8 @@ async def get_workspace(workspace_id: str, role: str) -> WorkspaceResponse | Non
 async def update_workspace(
     workspace_id: str, changes: dict, role: str
 ) -> WorkspaceResponse | None:
-    changes["updated_at"] = datetime.now(timezone.utc())
-    workspace = await db.workspace.find_one_and_update(
+    changes["updated_at"] = datetime.now(timezone.utc)
+    workspace = await db.workspaces.find_one_and_update(
         {"_id": ObjectId(workspace_id)},
         {"$set": changes},
         return_document=True,
@@ -87,5 +85,8 @@ async def update_workspace(
 
 async def delete_workspace(workspace_id: str):
     oid = ObjectId(workspace_id)
-    await db.workspace.delete_one({"_id": oid})
-    await db.workspace_member.delete_many({"workspace_id": oid})
+    await db.workspace_members.delete_many({"workspace_id": oid})
+    await db.invitations.delete_many(
+        {"workspace_id": oid}
+    )  # for when invitations exist
+    await db.workspaces.delete_one({"_id": oid})
