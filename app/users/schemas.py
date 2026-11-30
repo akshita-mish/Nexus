@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, EmailStr
-from bson.objectid import ObjectId
+from bson import ObjectId
 from datetime import datetime
 
 
