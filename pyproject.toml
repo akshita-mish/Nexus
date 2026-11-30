@@ -9,5 +9,6 @@ dependencies = [
     "pyjwt>=2.15.1",
     "pymongo>=4.19.0",
     "python-dotenv>=1.2.4",
+    "redis>=8.2.0",
     "resend>=2.56.2",
 ]

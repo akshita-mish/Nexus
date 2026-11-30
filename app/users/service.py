@@ -70,3 +70,19 @@ async def login_user(user: UserLogin):
     token = create_access_token({"sub": str(existing_user["_id"])})
 
     return {"access_token": token, "token_type": "bearer"}
+
+
+# only for session feature
+async def verify_user_credentials(user: UserLogin):
+    existing_user = await db.users.find_one({"email": str(user.email)})
+
+    if not existing_user:
+        raise ValueError("Invalid email or password")
+
+    entered_password = user.password.encode("utf-8")
+    stored_hash = existing_user["password"].encode("utf-8")
+
+    if not bcrypt.checkpw(entered_password, stored_hash):
+        raise ValueError("Invalid email or password")
+
+    return existing_user
